@@ -1,0 +1,23 @@
+{
+  "name": "terz",
+  "displayName": "Terz",
+  "version": "0.4.2",
+  "description": "Download counts for the npm packages you maintain, in your assistant. Daily, weekly and monthly, read from npm's public API.",
+  "author": {
+    "name": "Terz",
+    "email": "support@terz.dev",
+    "url": "https://terz.dev"
+  },
+  "keywords": [
+    "npm",
+    "downloads",
+    "adoption",
+    "package",
+    "maintainer",
+    "mcp"
+  ],
+  "logo": "assets/logo.svg",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/terzdev/terz-plugin",
+  "skills": "./skills/"
+}

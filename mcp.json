@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "terz": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "terz-cli@0.4.2",
+        "mcp"
+      ]
+    }
+  }
+}

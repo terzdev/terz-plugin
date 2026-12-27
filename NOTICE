@@ -1,0 +1,6 @@
+Terz plugin
+Copyright 2026 RADLAB LLC
+
+This repository is licensed under the Apache License, Version 2.0 (see LICENSE). It holds
+manifests, instructions and a launcher only. The server it starts, terz-cli on npm, is separate
+software under its own Terz License.
