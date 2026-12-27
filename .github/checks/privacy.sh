@@ -15,6 +15,12 @@ OWN="terz"   # this product's own name is allowed
 
 fail() { echo "privacy: $1 Failing closed." >&2; exit 1; }
 
+# Read git's output in its default form only: no system or user config, and the diff settings the
+# parser below depends on pinned.
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+G=(git -c diff.interHunkContext=0 -c diff.outputIndicatorNew=+ -c diff.outputIndicatorOld=- \
+  -c diff.outputIndicatorContext=' ' -c diff.noprefix=false -c diff.mnemonicPrefix=false -c core.quotePath=true)
+
 list=${PRIVACY_PATTERNS:-}
 [ "$(printf '%s\n' "$list" | sed -n '3,$p' | grep -c .)" -eq 0 ] || fail "pattern list has more than two lines."
 P=$(printf '%s\n' "$list" | sed -n 1p)
@@ -50,6 +56,7 @@ matching_lines() {
 
 status=0
 count=0
+rc=0
 while read -r c; do
   [ -n "$c" ] || continue
   count=$((count + 1))
@@ -66,24 +73,27 @@ while read -r c; do
   matching_lines "$work/message" > "$work/found" || fail "a pattern search failed."
   while read -r n; do echo "privacy: commit $short, message line $n" >&2; status=1; done < "$work/found"
 
-  # File names, read NUL-separated so no quoting changes them. Files are reported by number.
-  git diff-tree -r --root --no-commit-id --no-renames --name-only --diff-filter=d -z "$c" > "$work/names0" \
+  # File names, read NUL-separated so no quoting changes them. Files are reported by number (a name
+  # holding a newline counts as two, so its number can be off; the check still fails).
+  "${G[@]}" diff-tree -r --root --no-commit-id --no-renames --name-only --diff-filter=d -z "$c" > "$work/names0" \
     || fail "cannot list the files of $short."
-  tr '\0' '\n' < "$work/names0" > "$work/names"
+  tr '\0' '\n' < "$work/names0" > "$work/names" || fail "cannot read the file names of $short."
   matching_lines "$work/names" > "$work/found" || fail "a pattern search failed."
   while read -r n; do echo "privacy: commit $short, file $n, its name" >&2; status=1; done < "$work/found"
 
   # Binary content cannot be read line by line, so it is not accepted.
-  git diff-tree -r --root --no-commit-id --no-renames --numstat --diff-filter=d "$c" > "$work/numstat" \
+  "${G[@]}" diff-tree -r --root --no-commit-id --no-renames --numstat --diff-filter=d "$c" > "$work/numstat" \
     || fail "cannot read the changes of $short."
-  if grep -q $'^-\t-\t' "$work/numstat"; then
+  grep -q $'^-\t-\t' "$work/numstat"; rc=$?
+  [ "$rc" -le 1 ] || fail "cannot read the changes of $short."
+  if [ "$rc" -eq 0 ]; then
     echo "privacy: commit $short adds binary content (not allowed)" >&2
     status=1
   fi
 
   # Added lines. File headers are only read between hunks; inside a hunk the header's line count
   # says how many added lines follow, so content can never pass for a header.
-  git diff-tree -p -r --root --no-commit-id --no-renames --no-color --no-ext-diff -U0 --diff-filter=d "$c" \
+  "${G[@]}" diff-tree -p -r --root --no-commit-id --no-renames --no-color --no-ext-diff -U0 --diff-filter=d "$c" \
     > "$work/diff" || fail "cannot read the changes of $short."
   awk -v meta="$work/meta" -v text="$work/added" '
     BEGIN { printf "" > meta; printf "" > text; file = 0; left = 0 }
@@ -100,7 +110,7 @@ while read -r c; do
   ' "$work/diff" || fail "cannot parse the changes of $short."
   matching_lines "$work/added" > "$work/found" || fail "a pattern search failed."
   while read -r n; do
-    where=$(sed -n "${n}p" "$work/meta")
+    where=$(sed -n "${n}p" "$work/meta") || fail "cannot read the changes of $short."
     echo "privacy: commit $short, file ${where%%:*}, line ${where#*:}" >&2
     status=1
   done < "$work/found"
