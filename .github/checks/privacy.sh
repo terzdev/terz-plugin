@@ -61,10 +61,12 @@ while read -r c; do
   # Merge commits: message only, their content is already checked.
   [ "$(git rev-list --parents -n1 "$c" | wc -w)" -le 2 ] || continue
 
-  # Added lines, with the file and the line number each one has in the new file.
-  git show --format= --no-color --no-ext-diff -U0 "$c" | awk -v meta="$work/meta" -v text="$work/added" '
+  # Added lines, with the file and the line number each one has in the new file, plus the name of
+  # every file the commit adds. A rename counts as a new file, so it is read in full.
+  git show --format= --no-color --no-ext-diff --no-renames -U0 "$c" | awk -v meta="$work/meta" -v text="$work/added" '
     BEGIN { printf "" > meta; printf "" > text }
-    /^\+\+\+ / { f = substr($0, 5); sub(/^b\//, "", f); next }
+    /^\+\+\+ \/dev\/null$/ { next }
+    /^\+\+\+ / { f = substr($0, 5); sub(/^b\//, "", f); print "a file name (not shown)" > meta; print f > text; next }
     /^@@ / { split($3, a, ","); line = substr(a[1], 2) + 0; next }
     /^\+/ { print f ":" line > meta; print substr($0, 2) > text; line++ }
   '
