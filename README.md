@@ -21,6 +21,9 @@ Needs Node.js 22 or newer.
 - **Gemini CLI:** `gemini extensions install https://github.com/terzdev/terz-plugin`
 - **Any other MCP client:** set the command to `npx` and the arguments to `-y terz-cli mcp`.
 
+The same repository is also at https://gitlab.com/getterz/terz-plugin. Use that address in either
+command if GitHub is unreachable.
+
 ## What runs
 
 The plugin starts `terz-cli` from npm (`npx -y terz-cli@0.4.2 mcp`). It speaks MCP over stdio. Once
