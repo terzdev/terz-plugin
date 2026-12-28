@@ -1,8 +1,6 @@
-// Terz MCP server 0.4.3: npm download counts over stdio. The only host it calls is api.npmjs.org.
+// Terz MCP server 0.4.4: npm download counts over stdio. The only host it calls is api.npmjs.org.
 // Copyright 2026 RADLAB LLC. SPDX-License-Identifier: Apache-2.0
-// Built from terz-cli 0.4.3. Do not edit: change the source and build it again.
-// package.json
-var version = "0.4.3";
+// Generated from the Terz source at 5389ce5083dbd90389b5d82d2aaa8e670c460bfc. Do not edit by hand.
 
 // ../core/src/npm-limits.ts
 var REGISTRY_BODY_BYTES = 2 * 1024 * 1024;
@@ -18,6 +16,7 @@ import { lookup } from "node:dns/promises";
 import { get } from "node:https";
 import { BlockList, isIP } from "node:net";
 var HOST = "api.npmjs.org";
+var ADDRESS_MS = 3000;
 var network = {
   async resolve(host) {
     const answers = await lookup(host, { all: true });
@@ -89,25 +88,37 @@ async function count(response, name) {
     return unavailable;
   return { status: "ok", value: data.downloads };
 }
-async function readPoint(name, period, version2, signal, io = network) {
+async function readPoint(name, period, version, signal, io = network) {
   let response;
   const close = () => response?.destroy();
   try {
     signal.throwIfAborted();
     const addresses = await io.resolve(HOST);
-    const address = addresses[0];
-    if (signal.aborted || !address || !addresses.every(publicAddress))
+    if (signal.aborted || !addresses.length || !addresses.every(publicAddress))
       return unavailable;
-    response = await io.get({
-      hostname: address,
-      servername: HOST,
-      rejectUnauthorized: true,
-      agent: false,
-      signal,
-      path: "/downloads/point/" + period + "/" + encodeURIComponent(name),
-      headers: { host: HOST, "user-agent": "terz/" + version2 + " (+https://terz.dev)" }
-    });
-    if (signal.aborted)
+    for (const [index, address] of addresses.entries()) {
+      const attempt = new AbortController;
+      const last = index === addresses.length - 1;
+      const timer = last ? undefined : setTimeout(() => attempt.abort(), ADDRESS_MS);
+      try {
+        response = await io.get({
+          hostname: address,
+          servername: HOST,
+          rejectUnauthorized: true,
+          agent: false,
+          signal: AbortSignal.any([signal, attempt.signal]),
+          path: "/downloads/point/" + period + "/" + encodeURIComponent(name),
+          headers: { host: HOST, "user-agent": "terz/" + version + " (+https://terz.dev)" }
+        });
+        break;
+      } catch (error) {
+        if (last || signal.aborted)
+          throw error;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    if (!response || signal.aborted)
       return unavailable;
     signal.addEventListener("abort", close, { once: true });
     return await count(response, name);
@@ -144,6 +155,7 @@ function empty(name, status) {
 function createLookup(read, options = {}) {
   const now = options.now ?? (() => performance.now());
   const wait = options.wait ?? ((ms, signal) => delay(ms, undefined, { signal }));
+  const cacheMs = options.cacheMs ?? CACHE_MS;
   const cache = new Map;
   let nextRequest = 0;
   let limitedUntil = 0;
@@ -218,7 +230,12 @@ function createLookup(read, options = {}) {
         const oldest = cache.keys().next();
         if (cache.size >= MAX_PACKAGES && !oldest.done)
           cache.delete(oldest.value);
-        cache.set(name, { report, expires: now() + CACHE_MS });
+        const entry = { report, expires: now() + cacheMs };
+        cache.set(name, entry);
+        setTimeout(() => {
+          if (cache.get(name) === entry)
+            cache.delete(name);
+        }, cacheMs).unref();
       }
     } catch {} finally {
       clearTimeout(timer);
@@ -232,6 +249,7 @@ function createLookup(read, options = {}) {
 var PROTOCOL = "2025-11-25";
 var MAX_FRAME = 64 * 1024;
 var MAX_NAME = 214;
+var CLOSE_GRACE_MS = 5000;
 var tool = {
   name: "terz_check_package",
   title: "Check npm downloads",
@@ -288,14 +306,16 @@ class Session {
   output;
   version;
   lookup;
+  graceMs;
   state = "new";
   active = new Map;
   disconnected = false;
-  constructor(input, output, version2, lookup2) {
+  constructor(input, output, version, lookup2, graceMs) {
     this.input = input;
     this.output = output;
-    this.version = version2;
+    this.version = version;
     this.lookup = lookup2;
+    this.graceMs = graceMs;
   }
   disconnect = () => {
     this.disconnected = true;
@@ -399,7 +419,12 @@ class Session {
     } catch {
       this.disconnect();
     } finally {
+      const grace = setTimeout(() => {
+        for (const pending of this.active.values())
+          pending.controller.abort();
+      }, this.graceMs);
       await Promise.all([...this.active.values()].map((pending) => pending.done));
+      clearTimeout(grace);
       this.output.off("error", this.disconnect);
       this.output.off("close", this.disconnect);
     }
@@ -407,11 +432,11 @@ class Session {
       throw new Refusal("MCP transport closed.");
   }
 }
-async function runMcp(input, output, version2, lookup2 = createLookup((name, period, signal) => readPoint(name, period, version2, signal))) {
-  await new Session(input, output, version2, lookup2).run();
+async function runMcp(input, output, version, lookup2 = createLookup((name, period, signal) => readPoint(name, period, version, signal)), graceMs = CLOSE_GRACE_MS) {
+  await new Session(input, output, version, lookup2, graceMs).run();
 }
 
 // src/mcp-standalone.ts
-await runMcp(process.stdin, process.stdout, version).catch(() => {
+await runMcp(process.stdin, process.stdout, "0.4.4").catch(() => {
   process.exitCode = 1;
 });

@@ -37,7 +37,7 @@ addresses, so download it first: `git clone https://gitlab.com/getterz/terz-plug
 ## What runs
 
 In Claude Code and Gemini CLI, the plugin runs `server/terz-mcp.mjs` from this repository with your
-own Node.js. Nothing is downloaded when it starts. In Antigravity and Cursor, the same server comes
+own Node.js. Nothing is downloaded when it starts. In Antigravity and Cursor, the same tool comes
 from npm (`npx -y terz-cli@0.4.3 mcp`). It speaks MCP over stdio. Once running, the only address it
 calls is api.npmjs.org.
 
@@ -50,7 +50,8 @@ calls is api.npmjs.org.
 
 ## Privacy and support
 
-The plugin sends the package name to api.npmjs.org and nothing to Terz. It stores nothing on disk.
+The plugin sends the package name to api.npmjs.org and nothing to Terz. It keeps no package names
+or counts on disk.
 Privacy policy: https://app.terz.dev/privacy. Questions and security reports: support@terz.dev.
 
 ## The whole picture
