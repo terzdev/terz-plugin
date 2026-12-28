@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "terz-cli@0.4.2",
+        "terz-cli@0.4.3",
         "mcp"
       ]
     }

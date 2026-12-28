@@ -26,7 +26,7 @@ command if GitHub is unreachable.
 
 ## What runs
 
-The plugin starts `terz-cli` from npm (`npx -y terz-cli@0.4.2 mcp`). It speaks MCP over stdio. Once
+The plugin starts `terz-cli` from npm (`npx -y terz-cli@0.4.3 mcp`). It speaks MCP over stdio. Once
 running, the only address it calls is api.npmjs.org.
 
 ## The whole picture

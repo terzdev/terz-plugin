@@ -9,7 +9,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const PACKAGE = "terz-cli@0.4.2";
+const PACKAGE = "terz-cli@0.4.3";
 
 function npxCli() {
   const bin = dirname(process.execPath);
