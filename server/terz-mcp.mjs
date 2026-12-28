@@ -1,6 +1,6 @@
 // Terz MCP server 0.4.4: npm download counts over stdio. The only host it calls is api.npmjs.org.
 // Copyright 2026 RADLAB LLC. SPDX-License-Identifier: Apache-2.0
-// Generated from the Terz source at 4751cb2ece2953919d03126d79ab31468eb03614. Do not edit by hand.
+// Generated from the Terz source at 6291599fbf93e1805e1153d9035a8bcd5f155be6. Do not edit by hand.
 
 // ../core/src/npm-limits.ts
 var REGISTRY_BODY_BYTES = 2 * 1024 * 1024;
@@ -157,6 +157,10 @@ function createLookup(read, options = {}) {
   const wait = options.wait ?? ((ms, signal) => delay(ms, undefined, { signal }));
   const cacheMs = options.cacheMs ?? CACHE_MS;
   const cache = new Map;
+  function forget(name) {
+    clearTimeout(cache.get(name)?.timer);
+    cache.delete(name);
+  }
   let nextRequest = 0;
   let limitedUntil = 0;
   let queued = 0;
@@ -173,7 +177,7 @@ function createLookup(read, options = {}) {
     const hit = cache.get(name);
     if (hit && hit.expires > now())
       return hit.report;
-    cache.delete(name);
+    forget(name);
     if (now() < limitedUntil)
       return empty(name, "rate_limited");
     if (queued >= IN_FLIGHT)
@@ -229,13 +233,10 @@ function createLookup(read, options = {}) {
       if (periods.every(([metric]) => report[metric].status === "ok")) {
         const oldest = cache.keys().next();
         if (cache.size >= MAX_PACKAGES && !oldest.done)
-          cache.delete(oldest.value);
-        const entry = { report, expires: now() + cacheMs };
-        cache.set(name, entry);
-        setTimeout(() => {
-          if (cache.get(name) === entry)
-            cache.delete(name);
-        }, cacheMs).unref();
+          forget(oldest.value);
+        forget(name);
+        const timer2 = setTimeout(() => cache.delete(name), cacheMs).unref();
+        cache.set(name, { report, expires: now() + cacheMs, timer: timer2 });
       }
     } catch {} finally {
       clearTimeout(timer);
@@ -310,6 +311,7 @@ class Session {
   state = "new";
   active = new Map;
   disconnected = false;
+  closing = false;
   constructor(input, output, version, lookup2, graceMs) {
     this.input = input;
     this.output = output;
@@ -369,6 +371,8 @@ class Session {
     const name = packageName(params);
     if (!name)
       return this.error(id, -32602, "Expected one public npm package name");
+    if (this.active.size >= IN_FLIGHT)
+      return this.answer(id, empty(name, "budget_exhausted"));
     const controller = new AbortController;
     const done = this.check(id, name, controller.signal).catch(this.disconnect).finally(() => {
       this.active.delete(id);
@@ -400,8 +404,11 @@ class Session {
   }
   async check(id, name, signal) {
     const report = await this.lookup(name, signal);
-    if (signal.aborted)
+    if (signal.aborted && (!this.closing || this.disconnected))
       return;
+    return this.answer(id, report);
+  }
+  answer(id, report) {
     const content = [{ type: "text", text: JSON.stringify(report) }];
     return this.send(id, { result: { content, structuredContent: report } });
   }
@@ -418,6 +425,7 @@ class Session {
       this.disconnect();
     } finally {
       const grace = setTimeout(() => {
+        this.closing = true;
         for (const pending of this.active.values())
           pending.controller.abort();
       }, this.graceMs);
