@@ -13,6 +13,12 @@ returns three counts. A count npm could not give comes back as no reading, never
 Use it for packages you publish, maintain or are authorized to report on. The package name is
 sent to npm, so never ask it about a private one.
 
+## Try it
+
+- "How many times was left-pad downloaded this week?"
+- "Compare last month's downloads for my packages @acme/core and @acme/cli."
+- "Is my package's last day in line with its weekly average?"
+
 ## Install
 
 Needs Node.js 22 or newer.
@@ -30,8 +36,22 @@ addresses, so download it first: `git clone https://gitlab.com/getterz/terz-plug
 
 ## What runs
 
-The plugin starts `terz-cli` from npm (`npx -y terz-cli@0.4.3 mcp`). It speaks MCP over stdio. Once
-running, the only address it calls is api.npmjs.org.
+In Claude Code and Gemini CLI, the plugin runs `server/terz-mcp.mjs` from this repository with your
+own Node.js. Nothing is downloaded when it starts. In Antigravity and Cursor, the same server comes
+from npm (`npx -y terz-cli@0.4.3 mcp`). It speaks MCP over stdio. Once running, the only address it
+calls is api.npmjs.org.
+
+## If something goes wrong
+
+- **The tool does not appear:** check that `node --version` says 22 or newer, then restart your assistant.
+- **"not_found":** npm has no public package by that name. Check the spelling and the scope.
+- **"rate_limited":** npm asked for a pause. Try again in about a minute.
+- **"unavailable":** npm could not be reached. Check your connection or proxy.
+
+## Privacy and support
+
+The plugin sends the package name to api.npmjs.org and nothing to Terz. It stores nothing on disk.
+Privacy policy: https://app.terz.dev/privacy. Questions and security reports: support@terz.dev.
 
 ## The whole picture
 
@@ -40,6 +60,6 @@ on one page, on your own machine or hosted at app.terz.dev. See https://terz.dev
 
 ## License
 
-This repository (manifests, instructions and the launcher) is Apache-2.0. `terz-cli`, the server
-it starts, is source-available under the Terz License, free to run for packages you publish,
-maintain or are authorized to report on. See https://terz.dev.
+Everything in this repository, the server in `server/` included, is Apache-2.0. `terz-cli`, the full
+Terz command line on npm, is separate: source-available under the Terz License, free to run for
+packages you publish, maintain or are authorized to report on. See https://terz.dev.

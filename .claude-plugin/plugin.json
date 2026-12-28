@@ -1,6 +1,6 @@
 {
   "name": "terz",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Download counts for the npm packages you maintain, in your assistant. Daily, weekly and monthly, read from npm's public API.",
   "author": {
     "name": "Terz",
@@ -10,6 +10,11 @@
   "homepage": "https://terz.dev",
   "repository": "https://github.com/terzdev/terz-plugin",
   "license": "Apache-2.0",
+  "network": {
+    "hosts": [
+      "api.npmjs.org"
+    ]
+  },
   "keywords": [
     "npm",
     "downloads",

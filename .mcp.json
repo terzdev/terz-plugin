@@ -3,7 +3,7 @@
     "terz": {
       "command": "node",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/scripts/run-mcp.mjs"
+        "${CLAUDE_PLUGIN_ROOT}/server/terz-mcp.mjs"
       ]
     }
   }
