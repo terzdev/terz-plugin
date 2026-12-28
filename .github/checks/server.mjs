@@ -1,35 +1,60 @@
-// Starts the server exactly as each manifest that ships it says, and asks for its version and tool.
-// Looks up no package, so it needs no network. Run it from anywhere: node .github/checks/server.mjs
-import { spawnSync } from "node:child_process";
+// Starts the server the way Claude Code and Gemini CLI do, and asks for its version and tool.
+// Looks up no package, so it needs no network. Prints only its own words, never the server's.
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../../", import.meta.url));
-const json = file => JSON.parse(readFileSync(root + file, "utf8"));
-const { version } = json(".claude-plugin/plugin.json");
-const frames = [
-  { id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "check", version: "1" } } },
-  { method: "notifications/initialized" },
-  { id: 2, method: "tools/list" },
-].map(frame => JSON.stringify({ jsonrpc: "2.0", ...frame }) + "\n").join("");
+const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
+const json = file => JSON.parse(readFileSync(`${root}/${file}`, "utf8"));
+const protocolVersion = "2025-11-25";
 
-function problem(manifest) {
+async function check(manifest, folder, version) {
   const { command, args } = json(manifest).mcpServers.terz;
-  const run = spawnSync(command, args.map(arg => arg.replace(/\$\{(CLAUDE_PLUGIN_ROOT|extensionPath)\}\//, root)), {
-    input: frames, encoding: "utf8", timeout: 20_000,
-  });
-  if (run.error) return run.error.message;
-  if (run.status !== 0) return `exited with ${run.status ?? run.signal}: ${run.stderr.slice(0, 500)}`;
-  let replies;
-  try { replies = run.stdout.trim().split("\n").map(line => JSON.parse(line)); } catch { return "did not answer in JSON"; }
-  const found = replies.find(reply => reply.id === 1)?.result?.serverInfo?.version;
-  if (found !== version) return `says version ${found}, the plugin is ${version}`;
-  const tools = replies.find(reply => reply.id === 2)?.result?.tools?.map(tool => tool.name).join();
-  if (tools !== "terz_check_package") return `lists these tools: ${tools}`;
+  if (command !== "node" || args.length !== 1 || args[0] !== folder + "/server/terz-mcp.mjs")
+    throw new Error("does not start the bundled server");
+
+  const server = spawn(command, [args[0].replace(folder, root)], { cwd: tmpdir(), stdio: ["pipe", "pipe", "ignore"] });
+  const timer = setTimeout(() => server.kill("SIGKILL"), 10_000);
+  const exit = new Promise(resolve => server.on("error", () => resolve("no start")).on("close", resolve));
+  server.stdin.on("error", () => {});
+  const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
+  const send = frame => server.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...frame }) + "\n");
+  // Like a real client, reads each answer before it goes on, with the server's input still open.
+  const ask = async frame => {
+    send(frame);
+    const { value } = await lines.next();
+    let reply;
+    try { reply = JSON.parse(value); } catch {}
+    if (reply?.id !== frame.id || !reply.result) throw new Error(`gave no good answer to ${frame.method}`);
+    return reply.result;
+  };
+  try {
+    const hello = await ask({ id: 1, method: "initialize", params: { protocolVersion, capabilities: {}, clientInfo: { name: "check", version: "1" } } });
+    if (hello.protocolVersion !== protocolVersion || !hello.capabilities?.tools) throw new Error("does not offer tools");
+    if (hello.serverInfo?.version !== version) throw new Error(`does not start version ${version}`);
+    send({ method: "notifications/initialized" });
+    const { tools } = await ask({ id: 2, method: "tools/list" });
+    if (tools?.length !== 1 || tools[0].name !== "terz_check_package") throw new Error("does not list exactly its one tool");
+    server.stdin.end();
+    if (await exit !== 0) throw new Error("does not stop cleanly");
+  } finally {
+    clearTimeout(timer);
+    server.kill("SIGKILL");
+  }
 }
 
-for (const manifest of [".mcp.json", "gemini-extension.json"]) {
-  const found = problem(manifest);
-  if (found) process.exitCode = 1;
-  console.log(`server: ${manifest} ${found ?? `starts version ${version}.`}`);
+for (const [manifest, folder, versioned] of [
+  [".mcp.json", "${CLAUDE_PLUGIN_ROOT}", ".claude-plugin/plugin.json"],
+  ["gemini-extension.json", "${extensionPath}", "gemini-extension.json"],
+]) {
+  try {
+    const { version } = json(versioned);
+    await check(manifest, folder, version);
+    console.log(`server: ${manifest} starts version ${version}.`);
+  } catch (error) {
+    process.exitCode = 1;
+    console.log(`server: ${manifest} ${error.message}`);
+  }
 }
