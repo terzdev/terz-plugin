@@ -19,6 +19,8 @@ Needs Node.js 22 or newer.
 
 - **Claude Code:** `/plugin marketplace add terzdev/terz-plugin`, then `/plugin install terz@terz`
 - **Gemini CLI:** `gemini extensions install https://github.com/terzdev/terz-plugin`
+- **Antigravity:** `agy plugin install https://github.com/terzdev/terz-plugin`
+- **Cursor:** `git clone https://github.com/terzdev/terz-plugin "$HOME/.cursor/plugins/local/terz"`, then restart Cursor. On Windows, run it in PowerShell.
 - **Any other MCP client:** set the command to `npx` and the arguments to `-y terz-cli mcp`.
 
 The same repository is also at https://gitlab.com/getterz/terz-plugin. Use that address in either
