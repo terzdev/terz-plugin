@@ -1,6 +1,6 @@
 // Terz MCP server 0.4.4: npm download counts over stdio. The only host it calls is api.npmjs.org.
 // Copyright 2026 RADLAB LLC. SPDX-License-Identifier: Apache-2.0
-// Generated from the Terz source at 5389ce5083dbd90389b5d82d2aaa8e670c460bfc. Do not edit by hand.
+// Generated from the Terz source at 4751cb2ece2953919d03126d79ab31468eb03614. Do not edit by hand.
 
 // ../core/src/npm-limits.ts
 var REGISTRY_BODY_BYTES = 2 * 1024 * 1024;
@@ -88,7 +88,7 @@ async function count(response, name) {
     return unavailable;
   return { status: "ok", value: data.downloads };
 }
-async function readPoint(name, period, version, signal, io = network) {
+async function readPoint(name, period, version, signal, io = network, addressMs = ADDRESS_MS) {
   let response;
   const close = () => response?.destroy();
   try {
@@ -99,7 +99,7 @@ async function readPoint(name, period, version, signal, io = network) {
     for (const [index, address] of addresses.entries()) {
       const attempt = new AbortController;
       const last = index === addresses.length - 1;
-      const timer = last ? undefined : setTimeout(() => attempt.abort(), ADDRESS_MS);
+      const timer = last ? undefined : setTimeout(() => attempt.abort(), addressMs);
       try {
         response = await io.get({
           hostname: address,
@@ -369,8 +369,6 @@ class Session {
     const name = packageName(params);
     if (!name)
       return this.error(id, -32602, "Expected one public npm package name");
-    if (this.active.size >= IN_FLIGHT)
-      return this.error(id, -32000, "budget_exhausted");
     const controller = new AbortController;
     const done = this.check(id, name, controller.signal).catch(this.disconnect).finally(() => {
       this.active.delete(id);
@@ -437,6 +435,5 @@ async function runMcp(input, output, version, lookup2 = createLookup((name, peri
 }
 
 // src/mcp-standalone.ts
-await runMcp(process.stdin, process.stdout, "0.4.4").catch(() => {
-  process.exitCode = 1;
-});
+var code = await runMcp(process.stdin, process.stdout, "0.4.4").then(() => 0, () => 1);
+process.exit(code);
