@@ -21,10 +21,12 @@ Needs Node.js 22 or newer.
 - **Gemini CLI:** `gemini extensions install https://github.com/terzdev/terz-plugin`
 - **Antigravity:** `agy plugin install https://github.com/terzdev/terz-plugin`
 - **Cursor:** `git clone https://github.com/terzdev/terz-plugin "$HOME/.cursor/plugins/local/terz"`, then restart Cursor. On Windows, run it in PowerShell.
-- **Any other MCP client:** set the command to `npx` and the arguments to `-y terz-cli mcp`.
+- **Any other MCP client:** set the command to `npx` and the arguments to `-y terz-cli@0.4.3 mcp`.
 
-The same repository is also at https://gitlab.com/getterz/terz-plugin. Use that address in either
-command if GitHub is unreachable.
+The same repository is also at https://gitlab.com/getterz/terz-plugin. If GitHub is unreachable, use
+that address in the Claude Code, Gemini CLI or Cursor command. Antigravity only installs from GitHub
+addresses, so download it first: `git clone https://gitlab.com/getterz/terz-plugin`, then
+`agy plugin install ./terz-plugin`.
 
 ## What runs
 
