@@ -27,7 +27,7 @@ Needs Node.js 22 or newer.
 - **Gemini CLI:** `gemini extensions install https://github.com/terzdev/terz-plugin`
 - **Antigravity:** `agy plugin install https://github.com/terzdev/terz-plugin`
 - **Cursor:** `git clone https://github.com/terzdev/terz-plugin "$HOME/.cursor/plugins/local/terz"`, then restart Cursor. On Windows, run it in PowerShell.
-- **Any other MCP client:** set the command to `npx` and the arguments to `-y terz-cli@0.4.3 mcp`.
+- **Any other MCP client:** set the command to `npx` and the arguments to `-y terz-cli@0.4.4 mcp`.
 
 The same repository is also at https://gitlab.com/getterz/terz-plugin. If GitHub is unreachable, use
 that address in the Claude Code, Gemini CLI or Cursor command. Antigravity only installs from GitHub
@@ -38,7 +38,7 @@ addresses, so download it first: `git clone https://gitlab.com/getterz/terz-plug
 
 In Claude Code and Gemini CLI, the plugin runs `server/terz-mcp.mjs` from this repository with your
 own Node.js. Nothing is downloaded when it starts. In Antigravity and Cursor, the same tool comes
-from npm (`npx -y terz-cli@0.4.3 mcp`). It speaks MCP over stdio. Once running, the only address it
+from npm (`npx -y terz-cli@0.4.4 mcp`). It speaks MCP over stdio. Once running, the only address it
 calls is api.npmjs.org.
 
 ## If something goes wrong
